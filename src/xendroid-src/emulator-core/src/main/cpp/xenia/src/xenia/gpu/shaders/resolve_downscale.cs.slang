@@ -85,7 +85,7 @@ push_const_begin_xe(b0, space0)
 push_const_end_xe
 
 byte_buffer_align4_declare_xe(xe_resolve_source, 0, 0, t0, space0, 1)
-guest_byte_buffer_align4_wo_declare_xe(xe_resolve_dest, 0, 1, u0, space0, 2)
+byte_buffer_align4_wo_declare_xe(xe_resolve_dest, 0, 1, u0, space0, 2)
 
 // 128 threads per group - the recommended size and the Vulkan minimum for
 // maxComputeWorkGroupInvocations. A tile has 256..2048 output dwords depending
