@@ -10,11 +10,14 @@ import java.util.Base64;
 
 public class Emulator extends xendroid.emulator.Emulator{
     public static Emulator get=null;
-    public static void load_library(){
+    public static synchronized void load_library(){
         if(get!=null)
             throw new RuntimeException("Emulator already loaded");
-        get=new Emulator();
+        // Publish the Java singleton only after the native library is loaded.
+        // If System.loadLibrary fails, get must remain null so a later safe retry
+        // cannot mistake a half-initialized emulator for a working native core.
         System.loadLibrary("e");
+        get=new Emulator();
     }
 
     /*public void key_event(int keycode,boolean pressed){
