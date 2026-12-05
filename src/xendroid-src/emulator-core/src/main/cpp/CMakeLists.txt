@@ -28,14 +28,39 @@ if(EXISTS "${XD_PGO_DIR}/generate")
   add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fprofile-generate>)
   add_link_options(-fprofile-generate)
 elseif(EXISTS "${XD_PGO_DIR}/xd.profdata")
-  message(STATUS "XenDroid PGO: using ${XD_PGO_DIR}/xd.profdata")
-  add_compile_options(
-      "$<$<COMPILE_LANGUAGE:C,CXX>:-fprofile-use=${XD_PGO_DIR}/xd.profdata>"
-      $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-profile-instr-unprofiled>
-      $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-profile-instr-out-of-date>
-      $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-profile-instr-missing>
-      # Functions edited after profiling only lose their profile.
-      $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-backend-plugin>)
+  # Never hand an unchecked profile to Clang. A stale or damaged .profdata can
+  # make every native translation unit fail before it is compiled. Validate it
+  # with the llvm-profdata shipped beside this build's NDK Clang first.
+  get_filename_component(_xd_clang_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
+  find_program(_xd_llvm_profdata
+      NAMES llvm-profdata
+      HINTS "${_xd_clang_bin}"
+      NO_DEFAULT_PATH)
+  if(_xd_llvm_profdata)
+    execute_process(
+        COMMAND "${_xd_llvm_profdata}" show "${XD_PGO_DIR}/xd.profdata"
+        RESULT_VARIABLE _xd_pgo_profile_status
+        OUTPUT_QUIET
+        ERROR_VARIABLE _xd_pgo_profile_error)
+  else()
+    set(_xd_pgo_profile_status "llvm-profdata not found beside NDK Clang")
+    set(_xd_pgo_profile_error "Profile validation tool is unavailable")
+  endif()
+
+  if("${_xd_pgo_profile_status}" STREQUAL "0")
+    message(STATUS "XenDroid PGO: validated profile ${XD_PGO_DIR}/xd.profdata")
+    add_compile_options(
+        "$<$<COMPILE_LANGUAGE:C,CXX>:-fprofile-use=${XD_PGO_DIR}/xd.profdata>"
+        $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-profile-instr-unprofiled>
+        $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-profile-instr-out-of-date>
+        $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-profile-instr-missing>
+        # Functions edited after profiling only lose their profile.
+        $<$<COMPILE_LANGUAGE:C,CXX>:-Wno-backend-plugin>)
+  else()
+    message(WARNING
+        "XenDroid PGO: ignoring invalid/incompatible profile "
+        "${XD_PGO_DIR}/xd.profdata: ${_xd_pgo_profile_error}")
+  endif()
 endif()
 
 # ThinLTO (cross-file inlining) when the pgo/lto marker file exists.
