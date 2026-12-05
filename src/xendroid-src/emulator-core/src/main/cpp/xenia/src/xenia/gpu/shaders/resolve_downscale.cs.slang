@@ -34,20 +34,20 @@ uint XeDownscaleScaledBlockByte(uint tile_src_base, uint tile_rel_bytes,
   uint px;
   uint py;
   if (pixel_size_log2 == 0u) {
-    // 1bpp, group 16x8: bits X0 X1 X2 Y1 Y0 Y2 X3.
+    // 8bpp (1 byte/pixel), group 16x8: bits X0 X1 X2 Y1 Y0 Y2 X3.
     px = (block_index & 7u) | (((block_index >> 6u) & 1u) << 3u);
     py = ((block_index >> 4u) & 1u) | (((block_index >> 3u) & 1u) << 1u) |
          (((block_index >> 5u) & 1u) << 2u);
   } else if (pixel_size_log2 == 1u) {
-    // 2bpp, group 16x4: bits X0 X1 X2 Y0 Y1 X3.
+    // 16bpp (2 bytes/pixel), group 16x4: bits X0 X1 X2 Y0 Y1 X3.
     px = (block_index & 7u) | (((block_index >> 5u) & 1u) << 3u);
     py = (block_index >> 3u) & 3u;
   } else if (pixel_size_log2 == 2u) {
-    // 4bpp, group 16x2: bits X0 X1 Y0 X2 X3.
+    // 32bpp (4 bytes/pixel), group 16x2: bits X0 X1 Y0 X2 X3.
     px = (block_index & 3u) | (((block_index >> 3u) & 3u) << 2u);
     py = (block_index >> 2u) & 1u;
   } else {
-    // 8bpp, group 4x2: bits X0 Y0 X1.
+    // 64bpp (8 bytes/pixel), group 4x2: bits X0 Y0 X1.
     px = (block_index & 1u) | (((block_index >> 2u) & 1u) << 1u);
     py = (block_index >> 1u) & 1u;
   }
@@ -166,8 +166,10 @@ entry_inputs_end_code_begin_compute_xe
         uint src_bytes = XeDownscaleScaledBlockByte(
             tile_src_base, dword_rel_bytes + i * bytes_per_block,
             pixel_size_log2, scale_x, scale_y, sample_x, sample_y);
-        uint src_word =
-            byte_buffer_align4_load4_xe(xe_resolve_source, src_bytes);
+        // Load the containing dword: the 8/16-bit component address may not
+        // be 4-byte aligned, but byte_buffer_align4_load4_xe requires it.
+        uint src_word = byte_buffer_align4_load4_xe(
+            xe_resolve_source, src_bytes & ~3u);
         uint component =
             (src_word >> ((src_bytes & 3u) << 3u)) & component_mask;
         packed |= component << (i * component_bits);
