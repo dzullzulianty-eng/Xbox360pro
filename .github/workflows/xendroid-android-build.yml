@@ -3,7 +3,7 @@ name: XenDroid Android native build
 on:
   workflow_dispatch:
   push:
-    branches: [main, g88-lite-graphics-audit]
+    branches: [main, g88-lite-graphics-audit, audit/xendroid-full-source]
     paths:
       - "src/**"
       - "lab/**"
