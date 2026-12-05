@@ -143,7 +143,7 @@ entry_inputs_end_code_begin_compute_xe
       uint src_bytes = XeDownscaleScaledBlockByte(
           tile_src_base, dword_rel_bytes, pixel_size_log2, scale_x, scale_y,
           sample_x, sample_y);
-      guest_byte_buffer_align4_store4_xe(
+      byte_buffer_align4_store4_xe(
           xe_resolve_dest, dst_dword_bytes,
           byte_buffer_align4_load4_xe(xe_resolve_source, src_bytes));
     } else if (pixel_size_log2 == 3u) {
@@ -152,7 +152,7 @@ entry_inputs_end_code_begin_compute_xe
                            tile_src_base, dword_rel_bytes, pixel_size_log2,
                            scale_x, scale_y, sample_x, sample_y) +
                        (dword_rel_bytes & 4u);
-      guest_byte_buffer_align4_store4_xe(
+      byte_buffer_align4_store4_xe(
           xe_resolve_dest, dst_dword_bytes,
           byte_buffer_align4_load4_xe(xe_resolve_source, src_bytes));
     } else {
@@ -172,7 +172,7 @@ entry_inputs_end_code_begin_compute_xe
             (src_word >> ((src_bytes & 3u) << 3u)) & component_mask;
         packed |= component << (i * component_bits);
       }
-      guest_byte_buffer_align4_store4_xe(xe_resolve_dest, dst_dword_bytes, packed);
+      byte_buffer_align4_store4_xe(xe_resolve_dest, dst_dword_bytes, packed);
     }
   }
 }
