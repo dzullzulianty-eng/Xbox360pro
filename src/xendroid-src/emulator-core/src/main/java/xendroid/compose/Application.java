@@ -1,6 +1,7 @@
 package xendroid.compose;
 
 import android.content.Context;
+import android.util.Log;
 
 import java.io.File;
 import java.io.IOException;
@@ -11,8 +12,11 @@ import xendroid.hardware.ProcessorInfo;
 // Created by xendroid on 2025/7/31.
 // SPDX-License-Identifier: WTFPL
 public class Application extends android.app.Application{
+    private static final String TAG = "XendroidApplication";
+
     static File get_app_data_dir(){
-        return ctx.getExternalFilesDir("compose");
+        File external = ctx.getExternalFilesDir("compose");
+        return external != null ? external : get_internal_data_dir();
     }
     public static File get_internal_data_dir()
     {
@@ -45,8 +49,8 @@ public class Application extends android.app.Application{
         }
     }
     static String load_default_config_str(Context ctx){
-        return new String(Application.load_assets_file(
-                ctx,"config/default_config.toml"));
+        byte[] data = Application.load_assets_file(ctx,"config/default_config.toml");
+        return data == null ? null : new String(data, java.nio.charset.StandardCharsets.UTF_8);
     }
 
     public static File get_uri_info_list_file(){
@@ -57,12 +61,14 @@ public class Application extends android.app.Application{
         return new File(Application.get_app_data_dir(),"virtual_control_config.json");
     }
     static boolean device_support_vulkan() {
-        return gpu_device_name_vk!=null;
+        return gpu_device_name_vk != null && !gpu_device_name_vk.isEmpty();
     }
 
     static boolean should_delay_load() {
-        if(gpu_device_name_vk==null)
-            throw new RuntimeException("gpu_device_name_vk==null");
+        // A failed Vulkan probe must not crash the launcher. Treat an unknown GPU
+        // conservatively as delay-load and let the UI report Vulkan unavailability.
+        if (gpu_device_name_vk == null || gpu_device_name_vk.isEmpty())
+            return true;
         return gpu_device_name_vk.contains("Adreno (TM) 5")
                 || gpu_device_name_vk.contains("Adreno (TM) 6");
     }
@@ -75,7 +81,14 @@ public class Application extends android.app.Application{
         super.onCreate();
 
         Application.ctx=this;
-        gpu_device_name_vk= ProcessorInfo.gpu_get_physical_device_name_vk();
+        // Vulkan drivers can reject instance creation or throw a linkage/driver error.
+        // This probe runs before the first Activity, so never let probe failure kill startup.
+        try {
+            gpu_device_name_vk = ProcessorInfo.gpu_get_physical_device_name_vk();
+        } catch (Throwable error) {
+            gpu_device_name_vk = null;
+            Log.e(TAG, "Vulkan GPU probe failed; keeping the frontend available", error);
+        }
 
         String[] entry={"cache","cache0","cache1",};
         for(String e:entry){
@@ -85,13 +98,23 @@ public class Application extends android.app.Application{
         // Refresh, not just create: it is a cache of the bundled asset, and the
         // settings UI diffs against it to decide what is modified from default.
         File default_config_file=get_default_config_file();
-        String bundled_config=load_default_config_str(this);
-        if(!default_config_file.exists()
-                || !bundled_config.equals(Utils.load_string(default_config_file)))
-            Utils.save_string(default_config_file,bundled_config);
+        String bundled_config = load_default_config_str(this);
+        if (bundled_config != null && (!default_config_file.exists()
+                || !bundled_config.equals(Utils.load_string(default_config_file)))) {
+            Utils.save_string(default_config_file, bundled_config);
+        } else if (bundled_config == null) {
+            Log.e(TAG, "Bundled default_config.toml is missing; preserving existing config");
+        }
 
-        if(!should_delay_load())
-            Emulator.load_library();
+        // Do not eagerly load the emulator when Vulkan could not be identified.
+        // The frontend can still open and show a recoverable unsupported-GPU state.
+        if (device_support_vulkan() && !should_delay_load()) {
+            try {
+                Emulator.load_library();
+            } catch (Throwable error) {
+                Log.e(TAG, "Native emulator library failed to load; frontend remains available", error);
+            }
+        }
 
     }
 
