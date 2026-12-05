@@ -21,6 +21,8 @@ import xendroid.compose.data.Game
 import xendroid.compose.data.GameFormat
 import xendroid.compose.data.GameLibraryRepository
 import xendroid.compose.data.IconCache
+import xendroid.compose.settings.ConfigStore
+import xendroid.compose.settings.seedTouchOverlayDefault
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -71,10 +73,35 @@ class GameLibraryViewModel(
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
-    init { refresh() }
+    init { loadInitialState() }
 
+    /**
+     * Safe launcher bootstrap. It reads only the saved directory and filesystem permissions;
+     * no Vulkan vendor code and no native Xenia library are touched during app startup.
+     */
+    private fun loadInitialState() {
+        viewModelScope.launch {
+            _state.value = runCatching {
+                val gameDir = repo.currentGameDirPath()
+                when {
+                    gameDir.isNullOrBlank() -> LibraryUiState.NoFolder
+                    withContext(Dispatchers.IO) {
+                        val dir = File(gameDir)
+                        dir.isDirectory && dir.listFiles() != null
+                    } -> LibraryUiState.ReadyToScan
+                    else -> LibraryUiState.PermissionLost
+                }
+            }.getOrElse { LibraryUiState.Error(it.message ?: "Failed to read game folder") }
+        }
+    }
+
+    /** Re-scan after returning from another screen only if native runtime is already loaded. */
+    fun refreshAfterResume() {
+        if (EmulatorRuntime.emulator != null) refresh() else loadInitialState()
+    }
+
+    /** Explicit scan action (folder selection, Scan button, or pull-to-refresh). */
     fun refresh() {
-        if (!EmulatorRuntime.supportsVulkan) { _state.value = LibraryUiState.NoVulkan; return }
         // Keep an existing list visible during a pull-to-refresh (show only the pull
         // indicator); the full-screen spinner is for the first/empty load.
         val wasLoaded = _state.value is LibraryUiState.Loaded
@@ -83,10 +110,17 @@ class GameLibraryViewModel(
         viewModelScope.launch {
             val startMs = SystemClock.elapsedRealtime()
             _state.value = runCatching {
-                // ensureLoaded() can sleep + System.loadLibrary on delay-load devices
-                // (Adreno 5xx/6xx) -> never on the main thread.
+                // The probe may load vendor Vulkan libraries, so keep it off the UI thread.
+                val supportsVulkan = withContext(Dispatchers.IO) {
+                    EmulatorRuntime.supportsVulkan
+                }
+                if (!supportsVulkan) {
+                    return@runCatching LibraryUiState.NoVulkan
+                }
+
                 withContext(Dispatchers.IO) {
                     EmulatorRuntime.ensureLoaded()
+                    seedTouchOverlayDefault(appContext, ConfigStore(appContext))
                     ProfileBootstrap.ensureDefaultProfile(appContext)
                 }
                 when (val r = repo.scan()) {

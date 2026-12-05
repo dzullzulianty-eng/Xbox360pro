@@ -5,23 +5,20 @@ import xendroid.compose.Application
 import xendroid.compose.Emulator
 
 /**
- * Thin Kotlin facade over the once-per-process native load + GPU probe.
- * The probe itself already ran in Application.onCreate (cached in
- * Application.gpu_device_name_vk); on Adreno 830 libe.so is loaded eagerly there.
- * ensureLoaded() makes the "already loaded" case a no-op and only triggers the
- * lazy load on delay-load devices (Adreno 5xx/6xx) that skipped the eager path.
+ * Thin Kotlin facade over the once-per-process native load + lazy GPU probe.
+ * Neither Vulkan probing nor libe.so loading happens during launcher startup.
+ * Callers must invoke both capabilities from a background thread.
  */
 object EmulatorRuntime {
     private const val TAG = "EmulatorRuntime"
 
     /** Cached Vulkan device name, or null when Vulkan is unavailable. */
-    val gpuDeviceName: String? get() = Application.gpu_device_name_vk
+    val gpuDeviceName: String? get() = Application.get_gpu_device_name_vk()
 
     /** True iff the device exposes a Vulkan physical device. Hard gate for boot. */
     val supportsVulkan: Boolean get() = gpuDeviceName != null
 
-    /** Idempotent. Loads libe.so exactly once; swallows the "already loaded"
-     *  RuntimeException (the eager Application path may have loaded it first). */
+    /** Idempotent. Loads libe.so once, on the caller's background thread. */
     @Synchronized
     fun ensureLoaded() {
         if (Emulator.get != null) return

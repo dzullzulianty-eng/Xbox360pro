@@ -7,6 +7,8 @@ import xendroid.compose.data.Game
 sealed interface LibraryUiState {
     /** No games dir persisted yet -> prompt to pick a folder. */
     data object NoFolder : LibraryUiState
+    /** A saved folder exists, but native scanning has not been requested in this process. */
+    data object ReadyToScan : LibraryUiState
     /** Scanning the chosen folder. */
     data object Loading : LibraryUiState
     /** Scan finished. [games] may be empty (folder has no recognized titles). */

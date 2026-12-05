@@ -60,35 +60,54 @@ public class Application extends android.app.Application{
     public static File get_virtual_control_config_file(){
         return new File(Application.get_app_data_dir(),"virtual_control_config.json");
     }
+    private static volatile boolean gpu_probe_complete = false;
+
+    // Probe Vulkan on demand. Application is also instantiated in the separate :emu
+    // process, so probing here made ordinary launcher startup depend on vendor drivers.
+    public static String get_gpu_device_name_vk() {
+        if (!gpu_probe_complete) {
+            synchronized (Application.class) {
+                if (!gpu_probe_complete) {
+                    try {
+                        String detected = ProcessorInfo.gpu_get_physical_device_name_vk();
+                        gpu_device_name_vk = detected == null || detected.trim().isEmpty()
+                                ? null : detected;
+                        Log.i(TAG, "Vulkan GPU probe: " +
+                                (gpu_device_name_vk == null ? "unavailable" : gpu_device_name_vk));
+                    } catch (Throwable error) {
+                        gpu_device_name_vk = null;
+                        Log.e(TAG, "Vulkan GPU probe failed; frontend remains available", error);
+                    } finally {
+                        gpu_probe_complete = true;
+                    }
+                }
+            }
+        }
+        return gpu_device_name_vk;
+    }
+
     static boolean device_support_vulkan() {
-        return gpu_device_name_vk != null && !gpu_device_name_vk.isEmpty();
+        return get_gpu_device_name_vk() != null;
     }
 
     static boolean should_delay_load() {
-        // A failed Vulkan probe must not crash the launcher. Treat an unknown GPU
-        // conservatively as delay-load and let the UI report Vulkan unavailability.
-        if (gpu_device_name_vk == null || gpu_device_name_vk.isEmpty())
-            return true;
-        return gpu_device_name_vk.contains("Adreno (TM) 5")
-                || gpu_device_name_vk.contains("Adreno (TM) 6");
+        String gpu = get_gpu_device_name_vk();
+        // Unknown GPU state is never treated as permission to eagerly load libe.so.
+        return gpu == null
+                || gpu.contains("Adreno (TM) 5")
+                || gpu.contains("Adreno (TM) 6");
     }
 
     public  static Context ctx;
-    public static String gpu_device_name_vk;
+    public static volatile String gpu_device_name_vk;
     @Override
     public void onCreate()
     {
         super.onCreate();
 
         Application.ctx=this;
-        // Vulkan drivers can reject instance creation or throw a linkage/driver error.
-        // This probe runs before the first Activity, so never let probe failure kill startup.
-        try {
-            gpu_device_name_vk = ProcessorInfo.gpu_get_physical_device_name_vk();
-        } catch (Throwable error) {
-            gpu_device_name_vk = null;
-            Log.e(TAG, "Vulkan GPU probe failed; keeping the frontend available", error);
-        }
+        // Vulkan probing is lazy. The launcher remains usable without a working
+        // Vulkan driver; capability is checked only when a GPU-backed feature is requested.
 
         String[] entry={"cache","cache0","cache1",};
         for(String e:entry){
@@ -106,15 +125,8 @@ public class Application extends android.app.Application{
             Log.e(TAG, "Bundled default_config.toml is missing; preserving existing config");
         }
 
-        // Do not eagerly load the emulator when Vulkan could not be identified.
-        // The frontend can still open and show a recoverable unsupported-GPU state.
-        if (device_support_vulkan() && !should_delay_load()) {
-            try {
-                Emulator.load_library();
-            } catch (Throwable error) {
-                Log.e(TAG, "Native emulator library failed to load; frontend remains available", error);
-            }
-        }
+        // Never load libe.so from Application.onCreate(). The native engine is
+        // initialized on a background thread only when the user requests a native feature.
 
     }
 

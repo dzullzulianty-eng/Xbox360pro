@@ -101,7 +101,7 @@ fun GameLibraryScreen(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_START) {
                 allFilesGranted = AllFilesAccess.isGranted()
-                if (firstStart) firstStart = false else viewModel.refresh()
+                if (firstStart) firstStart = false else viewModel.refreshAfterResume()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -223,6 +223,10 @@ fun GameLibraryScreen(
                         EmptyMessage(
                             "Setting a game folder requires Android 11 or newer.",
                             "OK", onAction = {})
+                LibraryUiState.ReadyToScan ->
+                    EmptyMessage(
+                        "Game folder is ready. Scan only when you want to load the library.",
+                        "Scan games", onAction = { viewModel.refresh() })
                 LibraryUiState.PermissionLost ->
                     EmptyMessage("Folder access lost", setFolderLabel,
                         onAction = startRealPathMode)

@@ -12,15 +12,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
-import xendroid.compose.core.EmulatorRuntime
 import xendroid.compose.core.FrontendLaunch
 import xendroid.compose.ui.library.ACTION_LAUNCH_GAME
 import xendroid.compose.ui.library.EXTRA_GAME_URI
 import xendroid.compose.core.SessionLogs
 import xendroid.compose.ui.AppNavHost
 import xendroid.compose.ui.theme.xendroidTheme
-import xendroid.compose.settings.ConfigStore
-import xendroid.compose.settings.seedTouchOverlayDefault
 import xendroid.compose.updater.LatestVersionDialog
 import xendroid.compose.updater.UpdateDialog
 import xendroid.compose.updater.UpdateResult
@@ -60,12 +57,9 @@ class MainActivity : ComponentActivity() {
             val appContext = applicationContext
 
             thread(name = "SessionLogs") {
+                // Log rotation is filesystem-only. Native emulator startup is deferred
+                // until a library scan, settings operation, or game session needs it.
                 runCatching { SessionLogs.startAppSession(appContext) }
-
-                // Pre-warm so settings doesn't pay the delay-load System.loadLibrary.
-                runCatching { EmulatorRuntime.ensureLoaded() }
-                // Needs the native config, so it follows ensureLoaded on this same thread.
-                runCatching { seedTouchOverlayDefault(appContext, ConfigStore(appContext)) }
             }
         }
 
