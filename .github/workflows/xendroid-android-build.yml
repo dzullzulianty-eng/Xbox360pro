@@ -28,6 +28,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          # Fetch the pinned xenia-canary catalog gitlink from the root .gitmodules.
           submodules: recursive
 
       - name: Set up Java
