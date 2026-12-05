@@ -1,0 +1,27 @@
+XenDroid Mali — full source bundle with G88 Lite integration and audit repair
+
+Modified source/configuration:
+src/xendroid-src/emulator-core/src/main/cpp/xenia/src/xenia/gpu/texture_cache.cc
+src/xendroid-src/emulator-core/src/main/cpp/xenia/src/xenia/gpu/texture_cache.h
+src/xendroid-src/app/src/main/java/xendroid/compose/settings/SettingsSchema.kt
+src/xendroid-src/app/src/main/java/xendroid/compose/settings/SettingDescriptions.kt
+src/xendroid-src/app/src/main/java/xendroid/compose/settings/PerGamePresets.kt
+src/xendroid-src/app/src/test/java/xendroid/compose/settings/SettingsSchemaTest.kt
+src/xendroid-src/emulator-core/src/main/assets/config/default_config.toml
+src/xendroid-ui/app/src/main/java/xendroid/compose/settings/SettingsSchema.kt
+src/xendroid-ui/app/src/main/java/xendroid/compose/settings/SettingDescriptions.kt
+src/xendroid-ui/app/src/main/java/xendroid/compose/settings/PerGamePresets.kt
+src/xendroid-ui/app/src/test/java/xendroid/compose/settings/SettingsSchemaTest.kt
+src/xendroid-ui/emulator-core/src/main/assets/config/default_config.toml
+
+Added:
+.github/workflows/xendroid-android-build.yml
+lab/check_g88_lite_consistency.py
+src/xendroid-src/app/src/test/java/xendroid/compose/settings/PerGamePresetsTest.kt
+src/xendroid-ui/app/src/test/java/xendroid/compose/settings/PerGamePresetsTest.kt
+docs/status/XENDROID-G88-LITE-INTEGRATION-2026-12-05.md
+docs/status/XENDROID-G88-LITE-AUDIT-REPAIR-2026-12-05.md
+TERMUX-NEXT-STEPS-ID.md
+XENDROID-G88-LITE-REVISION.txt
+VALIDATION-STATUS.txt
+INTEGRATION-MANIFEST.txt

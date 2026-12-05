@@ -1,0 +1,31 @@
+XenDroid Mali G88 Lite integration — audit-repair validation status
+Date: 2026-12-05
+
+PASS:
+- Original source ZIP and prior integrated ZIP CRC checks.
+- No original archive member removed; exact source-member preservation checked.
+- No duplicate ZIP paths or case-insensitive path collisions detected in the integrated archive.
+- Both default_config.toml mirrors parse with Python tomllib (duplicate TOML keys would fail parsing).
+- GPU and Vulkan sections are identical across the two config mirrors.
+- Cache defaults aligned in TOML and native CVar declarations: soft 96 MB, hard 256 MB, soft lifetime 3 s.
+- Native top-mip CVar default 256 matches TOML; global render-target height cap 768 matches TOML.
+- VRS dynamic and thermal CVar defaults match TOML; shading rate is full (0) and alpha-tested shading is off by default.
+- Lite preset maps are identical across both app variants; all Lite keys exist in each SettingsSchema.
+- Both settings/preset Kotlin variants compiled directly with kotlinc.
+- Each newly added PerGamePresetsTest suite compiled and all 4 test methods were executed through a lightweight local JUnit-compatible assertion harness for both variants. This is a focused source/runtime check, not the repository's Gradle/JUnit runner.
+- Pinned-texture eviction no longer uses textures_.size() as an LRU pass bound and no longer calls MarkAsUsed() in the pinned branch. It saves the next link before erasing the current map entry.
+- Stale cache-budget example corrected in native CVar help text.
+- `lab/check_g88_lite_consistency.py` runs successfully on the packaged source.
+- Workflow includes the consistency checker before Gradle unit tests.
+- Existing guarded helper `lab/xd_build_safe.sh` passes `bash -n`.
+- Final ZIP CRC check passed.
+
+NOT RUN / NOT VERIFIED:
+- Gradle/JUnit unit tests (not run in this environment).
+- C++ compilation, CMake, Android NDK build.
+- APK packaging.
+- Runtime behavior on Helio G88 / Mali-G52, including Vulkan VRS extension support, thermal API availability, memory behavior, visual correctness and game compatibility.
+- FPS/frame-time improvement or stability claims.
+- GitHub Actions execution, commit, or push.
+
+Treat this as an audited source bundle, not as a tested APK or a successful device build.

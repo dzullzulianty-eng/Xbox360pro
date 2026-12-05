@@ -1,0 +1,15 @@
+XenDroid Mali — Full Source Bundle with G88 Lite integration
+Audit repair: 2026-12-05
+Base source: uploaded xendroid-mali-main.zip
+
+Integrated:
+- Lite preset in both settings variants.
+- Settings exposure for native top-mip, render-target-height, VRS and thermal CVars.
+- Cache defaults aligned in both config mirrors: soft 96 MB, hard 256 MB, 3-second idle lifetime.
+- Corrected pinned-texture eviction: bounded traversal of the LRU links; pinned textures are skipped without changing their timestamps or list order.
+- Corrected stale native cache-budget help text for 96/256 MB defaults.
+- Focused settings/preset tests in both variants.
+- CI consistency checker for TOML mirrors, native CVar defaults, schema keys, preset parity and cache traversal.
+- GitHub Actions workflow for settings tests, guarded native NDK build and debug APK artifact.
+
+Not verified: full Gradle/JUnit, CMake/NDK, APK build, real-device runtime on Helio G88/Mali-G52, or GitHub Actions execution. No commit/push has been performed. Read VALIDATION-STATUS.txt and docs/status/XENDROID-G88-LITE-AUDIT-REPAIR-2026-12-05.md.

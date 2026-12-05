@@ -1,0 +1,83 @@
+name: XenDroid Android native build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, g88-lite-graphics-audit]
+    paths:
+      - "src/**"
+      - "lab/**"
+      - ".github/workflows/xendroid-android-build.yml"
+  pull_request:
+    paths:
+      - "src/**"
+      - "lab/**"
+      - ".github/workflows/xendroid-android-build.yml"
+
+permissions:
+  contents: read
+
+env:
+  ANDROID_NDK_VERSION: 29.0.14206865
+
+jobs:
+  settings-tests-and-native-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build packages
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" \
+            "ndk;${ANDROID_NDK_VERSION}" "cmake;3.30.3"
+          sudo apt-get update
+          sudo apt-get install -y binutils ccache file ninja-build unzip glslang-tools spirv-tools
+
+      - name: Check Lite configuration and native CVar consistency
+        run: python3 lab/check_g88_lite_consistency.py
+
+      - name: Run settings unit tests (source variant)
+        working-directory: src/xendroid-src
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2
+
+      - name: Run settings unit tests (UI variant)
+        working-directory: src/xendroid-ui
+        run: ./gradlew :app:testDebugUnitTest --no-daemon --max-workers=2
+
+      - name: Build native library and debug APK safely
+        working-directory: .
+        env:
+          USE_CCACHE: "true"
+          XD_WORKERS: "2"
+        run: bash lab/xd_build_safe.sh
+
+      - name: Verify APK contains 64-bit ARM native library
+        run: |
+          test -s /tmp/xd_app_lateflow.apk
+          unzip -l /tmp/xd_app_lateflow.apk | grep -E "lib/arm64-v8a/libe\.so$"
+          mkdir -p /tmp/xd-apk-check
+          unzip -o /tmp/xd_app_lateflow.apk "lib/arm64-v8a/libe.so" -d /tmp/xd-apk-check >/dev/null
+          file /tmp/xd-apk-check/lib/arm64-v8a/libe.so
+          readelf -h /tmp/xd-apk-check/lib/arm64-v8a/libe.so | grep -E "Class:.*ELF64|Machine:.*AArch64"
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: xendroid-mali-g88-native-debug
+          path: /tmp/xd_app_lateflow.apk
+          if-no-files-found: error
+          retention-days: 14
