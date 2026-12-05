@@ -1,7 +1,8 @@
 #!/bin/bash
 # Build the current XenDroid source without discarding local Gradle/JNI changes.
 set -euo pipefail
-R="$(cd "$(dirname "$0")/../src/xendroid-src" && pwd)"
+LAB_DIR="$(cd "$(dirname "$0")" && pwd)"
+R="$(cd "$LAB_DIR/../src/xendroid-src" && pwd)"
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 HOST_TAG="$([ "$(uname)" = Darwin ] && echo darwin-x86_64 || echo linux-x86_64)"
 NDK="$SDK/ndk/29.0.14206865/toolchains/llvm/prebuilt/$HOST_TAG/bin"
@@ -36,8 +37,8 @@ trap 'st=$?; restore; [ "$st" = 0 ] && rm -rf "$TMP"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 mv "$JNI" "$JNI_BAK"
-cp "$(dirname "$0")/build/core-gradle/emulator-core.build.gradle" "$CORE_GRADLE"
-cp "$(dirname "$0")/build/core-gradle/app.build.gradle" "$APP_GRADLE"
+cp "$LAB_DIR/build/core-gradle/emulator-core.build.gradle" "$CORE_GRADLE"
+cp "$LAB_DIR/build/core-gradle/app.build.gradle" "$APP_GRADLE"
 ./gradlew :emulator-core:assembleDebug --max-workers="$WORKERS"
 SO="$(find emulator-core/build/intermediates/cxx -name libe.so -type f | head -1)"
 [ -n "$SO" ] || { echo 'ABORT: libe.so absent'; exit 3; }
