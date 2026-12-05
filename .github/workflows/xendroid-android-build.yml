@@ -31,6 +31,12 @@ jobs:
           # Fetch the pinned xenia-canary catalog gitlink from the root .gitmodules.
           submodules: recursive
 
+      - name: Cache pinned Slang compiler
+        uses: actions/cache@v4
+        with:
+          path: src/xendroid-src/emulator-core/src/main/cpp/xenia/.slang
+          key: xenia-slang-2026.8-${{ runner.os }}-${{ runner.arch }}
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -51,6 +57,12 @@ jobs:
             "ndk;${ANDROID_NDK_VERSION}" "cmake;3.30.3"
           sudo apt-get update
           sudo apt-get install -y binutils ccache file ninja-build unzip glslang-tools spirv-tools
+
+      - name: Install pinned Slang compiler for host shader generation
+        working-directory: src/xendroid-src/emulator-core/src/main/cpp/xenia
+        run: |
+          python3 xenia-build.py slang
+          test -x .slang/2026.8/bin/slangc
 
       - name: Check Lite configuration and native CVar consistency
         run: python3 lab/check_g88_lite_consistency.py

@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
 """Regenerate the Vulkan SPIR-V shader bytecode headers for the Android build.
 
-Edge's in-tree shader pipeline drives a host-built tool (xenia-shader-cc) plus
-slangc, neither of which runs inside the arm64 NDK cross-build. XenDroid instead
-guards edge's shader rules off on Android (see gpu/vulkan and ui/vulkan
-CMakeLists) and produces the SPIR-V bytecode headers with this host-side script,
-which only needs Python + the system glslang/spirv tools (glslangValidator,
-spirv-opt, spirv-dis on PATH or under $VULKAN_SDK).
+Android cross-compiles the runtime for arm64, so build-time shader tools
+must run on the host. This script generates the Vulkan SPIR-V headers in the
+source tree while CMake configures the Android native build.
 
 For each stage shader source under the shader dirs it writes
   <shader_dir>/bytecode/vulkan_spirv/<id>.h
-via compile_shader_spirv.py. Behaviour:
-  * Prefers a hand-tuned .glsl/.xesl twin over the .slang form (matching xenia's
-    xe_shader_rules_slang "defer to legacy twin" skip).
-  * Skips sources tagged `// XE_DXIL_ONLY` (D3D12-only, no SPIR-V output).
-  * Incremental: skips an output that is newer than its source.
-  * Tolerant by default: a shader that fails to compile (e.g. a true-Slang
-    source glslang can't parse) is warned about and skipped, so it never blocks
-    the build of the shaders the Vulkan backend actually consumes. Pass --strict
-    to fail on the first error.
+using the matching compiler:
+  * .slang sources use the repository-pinned Slang compiler (slangc), with the
+    same Vulkan target, stage, entry point, and XeSL defines as xenia-shader-cc.
+  * .xesl/.glsl sources use compile_shader_spirv.py and the host
+    glslangValidator / spirv-opt / spirv-dis tools.
+  * A hand-tuned .glsl/.xesl twin takes precedence over a .slang source, matching
+    xe_shader_rules_slang's "defer to legacy twin" behaviour.
+  * Sources tagged `// XE_DXIL_ONLY` are skipped.
+  * Outputs are incremental and are invalidated when shared XeSL includes change.
+  * Pass --strict-slang to fail if a Slang compiler is missing or any .slang
+    shader fails; pass --strict to fail on every shader compilation error.
 
-Usage: gen_android_spirv.py [--strict] <shader_dir> [<shader_dir> ...]
+Usage: gen_android_spirv.py [--strict] [--strict-slang] <shader_dir> [<shader_dir> ...]
 """
 
 import glob

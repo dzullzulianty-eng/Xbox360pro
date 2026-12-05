@@ -130,12 +130,11 @@ foreach(_tool glslangValidator spirv-opt spirv-dis)
     endif()
 endforeach()
 
-# Regenerate the Vulkan SPIR-V shader bytecode at configure time. Edge's in-tree
-# shader pipeline (xenia-shader-cc + slangc) can't run in the arm64 NDK cross
-# build, so gpu/vulkan and ui/vulkan have their edge shader rules guarded off on
-# Android (see those CMakeLists) and consume bytecode produced here by the host
-# Python + system glslang toolchain validated just above. Incremental, so it is
-# a near no-op once generated. Output dirs are git-ignored generated headers.
+# Regenerate Vulkan SPIR-V shader bytecode at configure time. The runtime is
+# cross-compiled with the arm64 NDK, but shader compilation must use host tools:
+# pinned slangc for .slang sources and the system glslang tools for legacy
+# .xesl/.glsl sources. The Android-specific generator mirrors xenia-shader-cc's
+# shader flags and writes the headers consumed by the Vulkan targets.
 find_program(XE_PYTHON3 NAMES python3 python)
 if(NOT XE_PYTHON3)
     message(FATAL_ERROR "python3 not found; required to generate SPIR-V shader bytecode.")
@@ -144,13 +143,28 @@ set(_xe_shader_root "${CMAKE_CURRENT_SOURCE_DIR}/xenia/src/xenia")
 execute_process(
     COMMAND "${XE_PYTHON3}"
             "${CMAKE_CURRENT_SOURCE_DIR}/xenia/tools/build/gen_android_spirv.py"
+            --strict-slang
             "${_xe_shader_root}/gpu/shaders"
             "${_xe_shader_root}/ui/shaders"
     RESULT_VARIABLE _xe_spirv_result
-    OUTPUT_VARIABLE _xe_spirv_out)
+    OUTPUT_VARIABLE _xe_spirv_out
+    ERROR_VARIABLE _xe_spirv_err)
 message(STATUS "XenDroid SPIR-V shader bytecode: ${_xe_spirv_out}")
 if(NOT _xe_spirv_result EQUAL 0)
-    message(FATAL_ERROR "SPIR-V shader bytecode generation failed (exit ${_xe_spirv_result}).")
+    message(FATAL_ERROR
+        "SPIR-V shader bytecode generation failed (exit ${_xe_spirv_result}).\n"
+        "${_xe_spirv_err}")
+endif()
+
+# This header is included directly by vulkan_command_processor.cc. Fail at
+# configure time with a clear diagnostic rather than much later in Ninja's
+# C++ compilation if a generator regression ever omits it.
+set(_xe_required_downscale_spirv
+    "${_xe_shader_root}/gpu/shaders/bytecode/vulkan_spirv/resolve_downscale_cs.h")
+if(NOT EXISTS "${_xe_required_downscale_spirv}")
+    message(FATAL_ERROR
+        "Required Vulkan shader header was not generated: "
+        "${_xe_required_downscale_spirv}")
 endif()
 
 add_subdirectory(xenia EXCLUDE_FROM_ALL)
